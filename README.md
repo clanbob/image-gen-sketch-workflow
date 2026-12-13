@@ -69,3 +69,7 @@ The same `app/index.html` also runs as a Claude artifact installed as a desktop 
 
 - The Gemini route runs Antigravity with its sandbox on and allows it to run commands for that one run, because it cannot save the image file otherwise. Your Antigravity settings are not changed.
 - Deleting a chat moves its folder to the Recycle Bin or Trash.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -12,33 +12,24 @@
 /* Direction: a drafting table. Grey desk, one white sheet, a red correction pencil.
    Chrome is graphite and quiet; the sheet and the images carry the screen. Signature: mono round numbers. */
 :root {
-  --desk: #f4f4f5;
-  --surface: #ffffff;
-  --page: #fafafa;
-  --text: #171717;
-  --text-2: #525252;
-  --text-3: #737373;
-  --hair: rgba(23, 23, 23, .09);
-  --fill: #171717;
-  --fill-text: #ffffff;
-  --pencil: #c2362b;
-  --danger: #b42318;
+  /* Dark is the default. The light palette applies only when the person picks it with the theme button. */
+  --desk: #0f0f10; --surface: #19191b; --page: #141415;
+  --text: #ededed; --text-2: #a1a1a6; --text-3: #85858b;
+  --hair: rgba(237, 237, 237, .09);
+  --fill: #ededed; --fill-text: #141415;
+  --pencil: #ef6a5e; --danger: #f0776c;
   --sans: "Geist", "Segoe UI", system-ui, sans-serif;
   --mono: "Geist Mono", ui-monospace, Consolas, monospace;
   --ease: cubic-bezier(.22, 1, .36, 1);
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --desk: #0f0f10; --surface: #19191b; --page: #141415; --text: #ededed; --text-2: #a1a1a6; --text-3: #85858b;
-    --hair: rgba(237, 237, 237, .09); --fill: #ededed; --fill-text: #141415; --pencil: #ef6a5e; --danger: #f0776c;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --desk: #0f0f10; --surface: #19191b; --page: #141415; --text: #ededed; --text-2: #a1a1a6; --text-3: #85858b;
-  --hair: rgba(237, 237, 237, .09); --fill: #ededed; --fill-text: #141415; --pencil: #ef6a5e; --danger: #f0776c;
   color-scheme: dark;
+}
+:root[data-mode="light"] {
+  --desk: #f4f4f5; --surface: #ffffff; --page: #fafafa;
+  --text: #171717; --text-2: #525252; --text-3: #737373;
+  --hair: rgba(23, 23, 23, .09);
+  --fill: #171717; --fill-text: #ffffff;
+  --pencil: #c2362b; --danger: #b42318;
+  color-scheme: light;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -67,7 +58,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 #app.wide #side, #app.wide #talk { display: none; }
 
 #side { background: var(--desk); border-right: 1px solid var(--hair); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
-#side header { height: 56px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; }
+#side header { height: 56px; padding: 0 8px 0 12px; display: flex; align-items: center; gap: 4px; }
 #side h1 { font: 500 13px/1 var(--sans); margin: 0; color: var(--text-3); }
 #chats { list-style: none; margin: 0; padding: 4px 8px 16px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 2px; }
 #chats button { width: 100%; height: 32px; padding: 0 8px; text-align: left; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background-color .15s var(--ease); }
@@ -136,6 +127,8 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   <aside id="side">
     <header>
       <h1>Chats</h1>
+      <span class="grow"></span>
+      <button id="mode" class="btn icon plain" aria-label="Switch between dark and light" title="Dark or light"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 7a5 5 0 0 1 0 10z" fill="currentColor" stroke="none"/></svg></button>
       <button id="newchat" class="btn icon" aria-label="New chat" title="New chat"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
     </header>
     <ul id="chats"></ul>
@@ -238,6 +231,12 @@ const el = (tag, props = {}, ...kids) => {
   return n;
 };
 const ICON = {"pen":"<svg viewBox=\"0 0 24 24\"><path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/><path d=\"m15 5 4 4\"/></svg>","copy":"<svg viewBox=\"0 0 24 24\"><rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/></svg>","folder":"<svg viewBox=\"0 0 24 24\"><path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\"/></svg>"};
+try { if (localStorage.getItem("mode") === "light") document.documentElement.dataset.mode = "light"; } catch {}
+$("mode").onclick = () => {
+  const light = document.documentElement.dataset.mode !== "light";
+  if (light) document.documentElement.dataset.mode = "light"; else delete document.documentElement.dataset.mode;
+  try { localStorage.setItem("mode", light ? "light" : "dark"); } catch {}
+};
 let toastTimer;
 const toast = (text) => {
   $("toast").textContent = text; $("toast").classList.add("show");

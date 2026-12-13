@@ -60,7 +60,7 @@ ipcMain.on("kill", (_e, id) => stop(children.get(id)));
 function createWindow() {
   const win = new BrowserWindow({
     width: 1480, height: 920, minWidth: 900, minHeight: 600,
-    title: "Sketch Chats", backgroundColor: "#fafafa", autoHideMenuBar: true,
+    title: "Sketch Chats", backgroundColor: "#141415", autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false },
   });
   // The window only ever shows the app's own page. Links open in the browser.

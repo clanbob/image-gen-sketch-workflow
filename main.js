@@ -1,4 +1,4 @@
-// Sketch Chats: the desktop shell. It opens the page in app/ and gives it files, commands and the clipboard.
+// Image-Gen Sketch Workflow: the desktop shell. It opens the page in app/ and gives it files, commands and the clipboard.
 const { app, BrowserWindow, ipcMain, shell, clipboard, nativeImage } = require("electron");
 const { spawn } = require("child_process");
 const fs = require("fs/promises");
@@ -60,7 +60,7 @@ ipcMain.on("kill", (_e, id) => stop(children.get(id)));
 function createWindow() {
   const win = new BrowserWindow({
     width: 1480, height: 920, minWidth: 900, minHeight: 600,
-    title: "Sketch Chats", backgroundColor: "#141415", autoHideMenuBar: true,
+    title: "Image-Gen Sketch Workflow", backgroundColor: "#141415", autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false },
   });
   // The window only ever shows the app's own page. Links open in the browser.

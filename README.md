@@ -1,4 +1,4 @@
-# Sketch Chats
+# Image-Gen Sketch Workflow
 
 Draw a rough sketch, send it to an AI image maker, and get a finished reference image back in a chat. Then draw on that image and send it again, round after round, until it is right.
 

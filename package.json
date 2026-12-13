@@ -1,17 +1,17 @@
 {
-  "name": "sketch-chats",
-  "version": "0.1.0",
+  "name": "image-gen-sketch-workflow",
+  "version": "0.1.1",
   "description": "Draw a rough sketch, get a finished reference image from Codex or Gemini, draw on it and send again.",
   "main": "main.js",
-  "author": "Sketch Chats",
+  "author": "Image-Gen Sketch Workflow",
   "private": true,
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --publish never"
   },
   "build": {
-    "appId": "app.sketchchats.desktop",
-    "productName": "Sketch Chats",
+    "appId": "app.imagegensketchworkflow.desktop",
+    "productName": "Image-Gen Sketch Workflow",
     "files": [
       "main.js",
       "preload.js",

@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketch chats</title>
+<meta name="claude:search" content="A sketching app laid out like a chat app. You draw on a sheet of paper with a pen tablet or mouse, send the sketch with a message to Codex to get a finished image back in the chat, then draw on that image and send again, round after round. A list of chats sits on the left, the conversation in the middle and the paper on the right. Also called a sketch to image tool or reference image maker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<style>
+/* Direction: a drafting table. Grey desk, one white sheet, a red correction pencil.
+   Chrome is graphite and quiet; the sheet and the images carry the screen. Signature: mono round numbers. */
+:root {
+  --desk: #f4f4f5;
+  --surface: #ffffff;
+  --page: #fafafa;
+  --text: #171717;
+  --text-2: #525252;
+  --text-3: #737373;
+  --hair: rgba(23, 23, 23, .09);
+  --fill: #171717;
+  --fill-text: #ffffff;
+  --pencil: #c2362b;
+  --danger: #b42318;
+  --sans: "Geist", "Segoe UI", system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, Consolas, monospace;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --desk: #0f0f10; --surface: #19191b; --page: #141415; --text: #ededed; --text-2: #a1a1a6; --text-3: #85858b;
+    --hair: rgba(237, 237, 237, .09); --fill: #ededed; --fill-text: #141415; --pencil: #ef6a5e; --danger: #f0776c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --desk: #0f0f10; --surface: #19191b; --page: #141415; --text: #ededed; --text-2: #a1a1a6; --text-3: #85858b;
+  --hair: rgba(237, 237, 237, .09); --fill: #ededed; --fill-text: #141415; --pencil: #ef6a5e; --danger: #f0776c;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--page); color: var(--text); font: 400 14px/20px var(--sans); overflow: hidden; }
+button, textarea, select { font: inherit; color: inherit; }
+svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+.btn { height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; border: 1px solid var(--hair); background: var(--surface); cursor: pointer; white-space: nowrap; transition: background-color .15s var(--ease), border-color .15s var(--ease), transform .15s var(--ease); }
+.btn[hidden] { display: none; }
+.btn:hover { background: var(--desk); }
+.btn:active { transform: scale(.98); }
+.btn[disabled] { opacity: .45; cursor: default; }
+.btn.fill { background: var(--fill); color: var(--fill-text); border-color: var(--fill); font-weight: 500; }
+.btn.fill:hover { background: var(--fill); opacity: .88; }
+.btn.plain { border-color: transparent; background: transparent; color: var(--text-2); }
+.btn.plain:hover { background: var(--desk); color: var(--text); }
+.btn.icon { width: 32px; padding: 0; justify-content: center; color: var(--text-2); }
+.btn.icon.fill { color: var(--fill-text); }
+.btn.icon.live { color: var(--pencil); background: var(--desk); }
+.btn.icon.armed { color: var(--danger); background: var(--desk); }
+.btn.icon.on { background: var(--desk); color: var(--text); box-shadow: inset 0 -2px 0 var(--pencil); }
+:focus-visible { outline: 2px solid var(--pencil); outline-offset: 2px; }
+
+#app { display: grid; grid-template-columns: 160px minmax(300px, 400px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; }
+#app.wide { grid-template-columns: minmax(0, 1fr); }
+#app.wide #side, #app.wide #talk { display: none; }
+
+#side { background: var(--desk); border-right: 1px solid var(--hair); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+#side header { height: 56px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; }
+#side h1 { font: 500 13px/1 var(--sans); margin: 0; color: var(--text-3); }
+#chats { list-style: none; margin: 0; padding: 4px 8px 16px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+#chats button { width: 100%; height: 32px; padding: 0 8px; text-align: left; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background-color .15s var(--ease); }
+#chats button:hover { background: var(--hair); }
+#chats button.current { background: var(--surface); color: var(--text); font-weight: 500; box-shadow: 0 0 0 1px var(--hair); }
+
+#talk { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-right: 1px solid var(--hair); background: var(--page); }
+.bar { height: 56px; padding: 0 16px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--hair); flex: none; }
+#chattitle { font: 500 15px/20px var(--sans); margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#notice { margin: 16px 16px 0; padding: 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--surface); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; color: var(--text-2); }
+#notice[hidden] { display: none; }
+#notice span { flex: 1; min-width: 160px; }
+#thread { flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: smooth; padding: 24px 16px; display: flex; flex-direction: column; gap: 12px; }
+.empty { margin: auto 0; padding: 0 8px; color: var(--text-2); max-width: 40ch; }
+.empty b { display: block; font: 500 28px/32px var(--sans); color: var(--text); margin-bottom: 8px; letter-spacing: 0; }
+.round { font: 400 12px/16px var(--mono); color: var(--pencil); margin-top: 12px; }
+.round:first-child { margin-top: 0; }
+.msg { display: flex; flex-direction: column; gap: 8px; }
+.msg.me { flex-direction: row; align-items: flex-start; gap: 12px; }
+.msg.me img { width: 96px; border-radius: 8px; border: 1px solid var(--hair); background: #fff; flex: none; }
+.msg.me p { margin: 0; padding-top: 4px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.mine { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 0; }
+.meta { font: 400 12px/16px var(--mono); color: var(--text-3); }
+.msg.codex img { max-width: 100%; max-height: 400px; border-radius: 12px; border: 1px solid var(--hair); background: #fff; display: block; }
+.msg .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.wait { padding: 12px; border: 1px dashed var(--hair); border-radius: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.fail { padding: 12px; border: 1px solid var(--hair); border-left: 2px solid var(--danger); border-radius: 12px; color: var(--text); overflow-wrap: anywhere; }
+.detail { margin: 0; padding: 12px; border: 1px solid var(--hair); border-radius: 12px; font: 400 12px/16px var(--mono); color: var(--text-3); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 200px; overflow: auto; }
+.detail[hidden] { display: none; }
+#composer { margin: 0 16px 16px; padding: 8px; border: 1px solid var(--hair); border-radius: 16px; background: var(--surface); display: flex; flex-direction: column; gap: 4px; box-shadow: 0 1px 2px rgba(0, 0, 0, .05); }
+.opts { display: flex; align-items: center; gap: 4px; }
+#message { resize: none; min-height: 32px; max-height: 120px; border: 0; background: transparent; padding: 6px 8px; outline: none; }
+#message::placeholder { color: var(--text-3); }
+
+#board { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--desk); }
+#board .bar { background: var(--page); gap: 4px; overflow-x: auto; }
+.sep { width: 1px; height: 20px; background: var(--hair); margin: 0 8px; flex: none; }
+.grow { flex: 1; }
+.dot { width: 32px; height: 32px; border: 0; background: transparent; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+.dot:hover, .dot.on { background: var(--desk); }
+.dot i { display: block; border-radius: 50%; background: var(--text-2); }
+.dot.on i { background: var(--text); }
+.swatch { width: 32px; height: 32px; border: 0; background: transparent; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+.swatch i { width: 16px; height: 16px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 1px var(--hair); }
+.swatch.on i { box-shadow: 0 0 0 2px var(--page), 0 0 0 3px var(--text); }
+.opt { height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); padding: 0 4px; cursor: pointer; min-width: 0; }
+.opt:hover { background: var(--desk); }
+#shape { height: 32px; border: 1px solid var(--hair); border-radius: 8px; background: var(--surface); padding: 0 8px; }
+#stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 24px; }
+#paper { position: relative; background: #fff; border-radius: 4px; overflow: hidden; box-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 12px 32px rgba(0, 0, 0, .08); }
+#paper canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#ink { touch-action: none; cursor: crosshair; }
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--fill); color: var(--fill-text); padding: 8px 12px; border-radius: 8px; max-width: 80vw; pointer-events: none; opacity: 0; transition: opacity .18s var(--ease); }
+#toast.show { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (max-width: 900px) {
+  #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) minmax(0, 1.2fr); }
+  #side { border-right: 0; border-bottom: 1px solid var(--hair); }
+  #chats { flex-direction: row; overflow-x: auto; padding-bottom: 8px; }
+  #chats button { width: auto; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <header>
+      <h1>Chats</h1>
+      <button id="newchat" class="btn icon" aria-label="New chat" title="New chat"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+    </header>
+    <ul id="chats"></ul>
+  </aside>
+
+  <section id="talk">
+    <div class="bar">
+      <h2 id="chattitle">New chat</h2>
+      <button id="openfolder" class="btn icon plain" aria-label="Open this chat&apos;s folder" title="Open folder" hidden><svg viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></button>
+      <button id="delchat" class="btn icon plain" aria-label="Delete chat" title="Delete chat"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>
+    </div>
+    <div id="notice" hidden><span id="noticetext"></span><button id="noticebtn" class="btn fill"></button></div>
+    <div id="thread"></div>
+    <form id="composer">
+      <textarea id="message" rows="1" placeholder="Message"></textarea>
+      <div class="opts">
+        <select id="detail" class="opt" aria-label="How closely to follow the drawing" title="How closely to follow the drawing"><option value="rough">Rough</option><option value="exact">Exact</option></select>
+        <select id="preset" class="opt" aria-label="What to make" title="What to make"><option value="image">Image</option><option value="sheet">Reference sheet</option></select>
+        <select id="engine" class="opt" aria-label="Image maker" title="Image maker"><option value="codex">Codex</option><option value="gemini">Gemini</option></select>
+        <span class="grow"></span>
+        <button id="mic" class="btn icon plain" type="button" aria-label="Dictate the message" title="Dictate" hidden><svg viewBox="0 0 24 24"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg></button>
+        <button id="send" class="btn icon fill" type="submit" aria-label="Send" title="Send"><svg viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></button>
+      </div>
+    </form>
+  </section>
+
+  <section id="board">
+    <div class="bar" id="tools">
+      <button id="pen" class="btn icon on" aria-label="Pen" title="Pen"><svg viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button>
+      <button id="eraser" class="btn icon" aria-label="Eraser" title="Eraser"><svg viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
+      <span class="sep"></span>
+      <button class="size dot" data-size="3" aria-label="Fine line" title="Fine"><i style="width:4px;height:4px"></i></button>
+      <button class="size dot on" data-size="6" aria-label="Medium line" title="Medium"><i style="width:8px;height:8px"></i></button>
+      <button class="size dot" data-size="14" aria-label="Thick line" title="Thick"><i style="width:14px;height:14px"></i></button>
+      <span class="sep"></span>
+      <button class="swatch on" data-color="#111111" style="color:#111111" aria-label="Black" title="Black"><i></i></button>
+      <button class="swatch" data-color="#c2362b" style="color:#c2362b" aria-label="Red" title="Red"><i></i></button>
+      <button class="swatch" data-color="#1f5fd0" style="color:#1f5fd0" aria-label="Blue" title="Blue"><i></i></button>
+      <button class="swatch" data-color="#1f8a4c" style="color:#1f8a4c" aria-label="Green" title="Green"><i></i></button>
+      <span class="sep"></span>
+      <button id="undo" class="btn icon" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg></button>
+      <button id="redo" class="btn icon" aria-label="Redo" title="Redo"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/></svg></button>
+      <button id="clear" class="btn icon" aria-label="Clear the paper" title="Clear the paper"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>
+      <button id="openimg" class="btn icon" aria-label="Open an image" title="Open an image"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button>
+      <input id="pickimg" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+      <span class="grow"></span>
+      <select id="shape" aria-label="Paper shape">
+        <option value="1536x1024">Wide</option>
+        <option value="1024x1024">Square</option>
+        <option value="1024x1536">Tall</option>
+      </select>
+      <button id="copy" class="btn icon" aria-label="Copy the drawing" title="Copy the drawing"><svg viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></button>
+      <button id="widen" class="btn icon" aria-label="Fill the window" title="Fill the window"><svg viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/></svg></button>
+    </div>
+    <div id="stage"><div id="paper"><canvas id="under"></canvas><canvas id="ink"></canvas></div></div>
+  </section>
+</div>
+<div id="toast" role="status"></div>
+
+<script type="module">
+// In the standalone Electron app there is no Claude around the page. This gives the page the same
+// desktop API it uses when installed from Claude, built on the bridge in preload.js.
+if (window.sketchBridge) {
+  const b = window.sketchBridge; let nextId = 0;
+  const spawn = (command, _args, opts = {}) => {
+    const id = ++nextId, h = { data: [], err: [], exit: [], error: [] };
+    b.spawn(id, command, { cwd: opts.cwd }, (type, payload) => {
+      for (const f of h[type] || []) f(type === "error" ? new Error(payload) : payload, null);
+    });
+    return {
+      stdout: { on: (_ev, f) => h.data.push(f) },
+      stderr: { on: (_ev, f) => h.err.push(f) },
+      stdin: { write: async (d) => b.stdin(id, d, false), end: async () => b.stdin(id, "", true) },
+      on: (ev, f) => { if (ev === "exit" || ev === "close") h.exit.push(f); else if (ev === "error") h.error.push(f); },
+      kill: async () => b.kill(id),
+    };
+  };
+  const call = (name) => (...args) => b.invoke(name, ...args);
+  const shim = {
+    fs: { readFile: call("readFile"), writeFile: call("writeFile"), mkdir: call("mkdir"), readdir: call("readdir"), exists: call("exists"), rename: call("rename"), rm: call("rm") },
+    childProcess: { spawn },
+    shell: { trashItem: call("trashItem"), openPath: call("openPath"), showItemInFolder: call("showItemInFolder") },
+    os: { homedir: call("homedir"), platform: async () => b.platform },
+    clipboard: { writeImage: call("clipboardImage") },
+    permissions: { state: async () => "granted", request: async () => ({ "full-access": "granted" }), manage: async () => {} },
+    app: { dock: { setIcon: async () => ({ written: false }) } },
+    window: { setOptions: async () => ({}) },
+    install: { state: async () => "unavailable" },
+  };
+  window.claude = { use: async (name) => (name === "desktop" ? shim : null) };
+}
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n[k] = v;
+  }
+  for (const kid of kids) if (kid) n.append(kid);
+  return n;
+};
+const ICON = {"pen":"<svg viewBox=\"0 0 24 24\"><path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/><path d=\"m15 5 4 4\"/></svg>","copy":"<svg viewBox=\"0 0 24 24\"><rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/></svg>","folder":"<svg viewBox=\"0 0 24 24\"><path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\"/></svg>"};
+let toastTimer;
+const toast = (text) => {
+  $("toast").textContent = text; $("toast").classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("show"), 3200);
+};
+
+/* ---------- drawing board ---------- */
+const under = $("under"), ink = $("ink"), paper = $("paper"), stage = $("stage");
+const uctx = under.getContext("2d"), ictx = ink.getContext("2d");
+const board = { w: 1536, h: 1024, strokes: [], redo: [], tool: "pen", size: 6, color: "#111111", base: null, baseImg: null, rev: 0 };
+
+function fit() {
+  const pw = stage.clientWidth - 48, ph = stage.clientHeight - 48;
+  if (pw <= 0 || ph <= 0) return;
+  const s = Math.min(pw / board.w, ph / board.h);
+  paper.style.width = Math.floor(board.w * s) + "px";
+  paper.style.height = Math.floor(board.h * s) + "px";
+}
+new ResizeObserver(fit).observe(stage);
+
+// Replacing the paper (paste, open, clear, a new image) is undoable: the old sheet is kept in past.
+const past = [], future = [];
+const sheet = () => ({ w: board.w, h: board.h, img: board.baseImg, kind: board.base, strokes: board.strokes });
+function restore(sh) {
+  setPaper(sh.w, sh.h, sh.img, sh.kind, true);
+  board.strokes = sh.strokes; redraw();
+}
+function setPaper(w, h, img, kind, restoring) {
+  if (!restoring && under.width && (board.strokes.length || board.baseImg)) { past.push(sheet()); if (past.length > 12) past.shift(); future.length = 0; }
+  board.w = w; board.h = h; board.strokes = []; board.redo = []; board.rev++;
+  board.baseImg = img || null; board.base = img ? kind : null;
+  for (const c of [under, ink]) { c.width = w; c.height = h; }
+  uctx.fillStyle = "#fff"; uctx.fillRect(0, 0, w, h);
+  if (img) uctx.drawImage(img, 0, 0, w, h);
+  fit();
+}
+function loadOntoPaper(src, kind) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 1536 / Math.max(img.naturalWidth, img.naturalHeight));
+      setPaper(Math.round(img.naturalWidth * s), Math.round(img.naturalHeight * s), img, kind);
+      resolve();
+    };
+    img.onerror = () => reject(new Error("That picture could not be opened"));
+    img.src = src;
+  });
+}
+const widthFor = (st, p) => {
+  const base = st.erase ? st.size * 4 : st.size;
+  return st.pen ? Math.max(1, base * (0.35 + p * 1.3)) : base;
+};
+function seg(st, a, b) {
+  ictx.globalCompositeOperation = st.erase ? "destination-out" : "source-over";
+  ictx.strokeStyle = st.color; ictx.fillStyle = st.color; ictx.lineCap = "round"; ictx.lineJoin = "round";
+  ictx.lineWidth = widthFor(st, b.p);
+  ictx.beginPath();
+  if (a === b) { ictx.arc(a.x, a.y, ictx.lineWidth / 2, 0, Math.PI * 2); ictx.fill(); }
+  else { ictx.moveTo(a.x, a.y); ictx.lineTo(b.x, b.y); ictx.stroke(); }
+}
+function redraw() {
+  ictx.globalCompositeOperation = "source-over";
+  ictx.clearRect(0, 0, board.w, board.h);
+  for (const st of board.strokes) {
+    seg(st, st.pts[0], st.pts[0]);
+    for (let i = 1; i < st.pts.length; i++) seg(st, st.pts[i - 1], st.pts[i]);
+  }
+}
+let live = null;
+const at = (e) => {
+  const r = ink.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * board.w / r.width, y: (e.clientY - r.top) * board.h / r.height, p: e.pointerType === "pen" ? (e.pressure || 0.5) : 0.5 };
+};
+ink.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 && e.pointerType === "mouse") return;
+  e.preventDefault(); ink.setPointerCapture(e.pointerId);
+  const erase = board.tool === "eraser" || (e.buttons & 32) !== 0;
+  live = { erase, pen: e.pointerType === "pen", size: board.size, color: board.color, pts: [at(e)] };
+  seg(live, live.pts[0], live.pts[0]);
+});
+ink.addEventListener("pointermove", (e) => {
+  if (!live) return;
+  const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (const ev of (list.length ? list : [e])) {
+    const p = at(ev), last = live.pts[live.pts.length - 1];
+    if (Math.abs(p.x - last.x) + Math.abs(p.y - last.y) < 0.6) continue;
+    live.pts.push(p); seg(live, last, p);
+  }
+});
+const endStroke = () => { if (!live) return; board.strokes.push(live); board.redo = []; board.rev++; live = null; };
+ink.addEventListener("pointerup", endStroke);
+ink.addEventListener("pointercancel", endStroke);
+ink.addEventListener("contextmenu", (e) => e.preventDefault());
+
+const undo = () => {
+  const s = board.strokes.pop();
+  if (s) { board.redo.push(s); board.rev++; redraw(); return; }
+  if (past.length) { future.push(sheet()); restore(past.pop()); toast("Went back to the previous paper"); }
+};
+const redo = () => {
+  const s = board.redo.pop();
+  if (s) { board.strokes.push(s); board.rev++; redraw(); return; }
+  if (future.length) { past.push(sheet()); restore(future.pop()); }
+};
+$("undo").onclick = undo; $("redo").onclick = redo;
+$("clear").onclick = () => { const [w, h] = $("shape").value.split("x").map(Number); setPaper(w, h); };
+$("shape").onchange = () => $("clear").onclick();
+const pick = (tool) => { board.tool = tool; $("pen").classList.toggle("on", tool === "pen"); $("eraser").classList.toggle("on", tool === "eraser"); };
+$("pen").onclick = () => pick("pen"); $("eraser").onclick = () => pick("eraser");
+for (const b of document.querySelectorAll(".size")) b.onclick = () => {
+  board.size = Number(b.dataset.size); document.querySelectorAll(".size").forEach((x) => x.classList.toggle("on", x === b));
+};
+for (const b of document.querySelectorAll(".swatch")) b.onclick = () => {
+  board.color = b.dataset.color; pick("pen"); document.querySelectorAll(".swatch").forEach((x) => x.classList.toggle("on", x === b));
+};
+$("widen").onclick = () => {
+  const on = $("app").classList.toggle("wide");
+  $("widen").classList.toggle("on", on);
+  $("widen").title = on ? "Show the chat" : "Fill the window"; $("widen").setAttribute("aria-label", $("widen").title);
+  fit();
+};
+addEventListener("keydown", (e) => {
+  if (e.target.matches("textarea, input")) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
+});
+const takePicture = (file) => {
+  const r = new FileReader();
+  r.onload = () => loadOntoPaper(r.result, "pasted").then(() => toast("Picture placed, draw on it"), (err) => toast(err.message));
+  r.readAsDataURL(file);
+};
+addEventListener("paste", (e) => {
+  const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith("image/"));
+  if (f) { e.preventDefault(); takePicture(f); }
+});
+$("openimg").onclick = () => $("pickimg").click();
+$("pickimg").onchange = () => { const f = $("pickimg").files[0]; if (f) takePicture(f); $("pickimg").value = ""; };
+stage.addEventListener("dragover", (e) => e.preventDefault());
+stage.addEventListener("drop", (e) => {
+  e.preventDefault(); const f = [...e.dataTransfer.files].find((x) => x.type.startsWith("image/")); if (f) takePicture(f);
+});
+const boardIsEmpty = () => board.strokes.length === 0 && !board.baseImg;
+function boardBlob() {
+  const c = document.createElement("canvas"); c.width = board.w; c.height = board.h;
+  const x = c.getContext("2d"); x.drawImage(under, 0, 0); x.drawImage(ink, 0, 0);
+  return new Promise((res) => c.toBlob(res, "image/png"));
+}
+const blobToBase64 = (blob) => new Promise((res, rej) => {
+  const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob);
+});
+setPaper(1536, 1024);
+
+/* ---------- chats and storage ---------- */
+let desktop = null, fs = null, home = null, root = null;
+const state = { chats: [], current: null };
+const pics = new Map();   // file path -> data URL
+let sep = "\\";
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const chatDir = (chat) => root + sep + chat.id;
+const current = () => state.chats.find((c) => c.id === state.current);
+
+async function save() {
+  if (!fs) return;
+  try { await fs.writeFile(root + sep + "chats.json", JSON.stringify(state.chats, null, 1), "utf8"); }
+  catch (err) { toast("Could not save chats: " + err.message); }
+}
+async function picture(item) {
+  const key = item.file; if (!key) return null;
+  if (pics.has(key)) return pics.get(key);
+  if (!fs) return null;
+  const b64 = await fs.readFile(key, "base64");
+  const url = "data:image/png;base64," + b64; pics.set(key, url); return url;
+}
+function addChat() {
+  const chat = { id: newId(), title: "New chat", n: 0, items: [] };
+  state.chats.unshift(chat); state.current = chat.id; render(); return chat;
+}
+$("newchat").onclick = () => { addChat(); save(); $("message").focus(); };
+
+let delArmed = false;
+$("delchat").onclick = async () => {
+  const chat = current(); if (!chat) return;
+  if (!delArmed) { delArmed = true; $("delchat").classList.add("armed"); toast("Press again to delete this chat"); setTimeout(() => { delArmed = false; $("delchat").classList.remove("armed"); }, 3000); return; }
+  delArmed = false; $("delchat").classList.remove("armed");
+  if (fs && chat.items.length) {
+    try { await desktop.shell.trashItem(chatDir(chat)); toast("Chat moved to the Recycle Bin"); }
+    catch (err) { toast("Could not move its folder to the Recycle Bin: " + err.message); return; }
+  }
+  state.chats = state.chats.filter((c) => c !== chat);
+  state.current = state.chats[0]?.id || null; if (!state.current) addChat();
+  render(); save();
+};
+$("openfolder").onclick = async () => {
+  const chat = current(); if (!chat || !fs) return;
+  try { await fs.mkdir(chatDir(chat), { recursive: true }); await desktop.shell.openPath(chatDir(chat)); }
+  catch (err) { toast("Could not open the folder: " + err.message); }
+};
+
+function renderChats() {
+  const list = $("chats"); list.replaceChildren();
+  for (const chat of state.chats) {
+    list.append(el("li", {}, el("button", {
+      text: chat.title, class: chat.id === state.current ? "current" : "", title: chat.title,
+      onclick: () => { state.current = chat.id; render(); },
+    })));
+  }
+}
+const elapsed = (t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? s + "s" : Math.floor(s / 60) + "m " + String(s % 60).padStart(2, "0") + "s"; };
+function renderThread() {
+  const chat = current(), box = $("thread"); box.replaceChildren();
+  $("chattitle").textContent = chat ? chat.title : "New chat";
+  $("openfolder").hidden = !fs;
+  if (!chat || !chat.items.length) {
+    return;
+  }
+  let round = 0;
+  for (const item of chat.items) {
+    if (item.role === "me") {
+      round++;
+      const img = el("img", { alt: "Your sketch" });
+      picture(item).then((u) => { if (u) img.src = u; }).catch(() => {});
+      box.append(el("div", { class: "round", text: "Round " + String(round).padStart(2, "0") }),
+        el("div", { class: "msg me" }, img, el("div", { class: "mine" }, item.text ? el("p", { text: item.text }) : null, item.how ? el("div", { class: "meta", text: item.how }) : null,
+          el("button", { innerHTML: ICON.pen, class: "btn icon", title: "Put this back on the paper", ariaLabel: "Put this back on the paper", onclick: async () => {
+            try { await loadOntoPaper(await picture(item), "pasted"); toast("Your picture is back on the paper"); } catch (err) { toast(err.message); } } }))));
+    } else if (item.status === "wait") {
+      const w = el("div", { class: "wait", text: (NAMES[item.by] || "Codex") + " is drawing, " + elapsed(item.at) }); w.dataset.at = item.at; w.dataset.by = NAMES[item.by] || "Codex";
+      const stop = running.get(item);
+      box.append(el("div", { class: "msg codex" }, w, stop ? el("div", { class: "row" }, el("button", { text: "Stop", class: "btn", onclick: () => stop("stopped") })) : null));
+    } else if (item.status === "fail") {
+      const more = item.detail ? el("pre", { class: "detail", text: item.detail, hidden: true }) : null;
+      box.append(el("div", { class: "msg codex" }, el("div", { class: "fail", text: item.text }),
+        more ? el("div", { class: "row" }, el("button", { text: "Details", class: "btn plain", onclick: () => { more.hidden = !more.hidden; } })) : null, more));
+    } else {
+      const img = el("img", { alt: "Image from Codex" });
+      picture(item).then((u) => { if (u) img.src = u; }).catch(() => { img.alt = "This image file is missing"; });
+      box.append(el("div", { class: "msg codex" }, img,
+        el("div", { class: "row" },
+          el("button", { innerHTML: ICON.pen, class: "btn icon", title: "Draw on this", ariaLabel: "Draw on this", onclick: async () => {
+            try { await loadOntoPaper(await picture(item), "codex"); toast("Loaded, mark what should change"); } catch (err) { toast(err.message); } } }),
+          el("button", { innerHTML: ICON.copy, class: "btn icon", title: "Copy", ariaLabel: "Copy this image", onclick: () => copyImage(item.file, null) }),
+          fs ? el("button", { innerHTML: ICON.folder, class: "btn icon", title: "Show file", ariaLabel: "Show file", onclick: () => desktop.shell.showItemInFolder(item.file).catch((err) => toast(err.message)) }) : null),
+        el("div", { class: "meta", text: (NAMES[item.by] || "Codex") + "  " + item.took })));
+    }
+  }
+  const toEnd = () => { box.scrollTop = box.scrollHeight; };
+  toEnd();
+  for (const im of box.querySelectorAll("img")) im.addEventListener("load", toEnd, { once: true });
+}
+function render() {
+  renderChats(); renderThread();
+  const chat = current();
+  $("send").disabled = !!chat?.items.some((i) => i.status === "wait");
+}
+setInterval(() => {
+  for (const w of document.querySelectorAll(".wait")) w.textContent = w.dataset.by + " is drawing, " + elapsed(Number(w.dataset.at));
+}, 1000);
+
+/* ---------- copy ---------- */
+async function copyImage(file, blob) {
+  try {
+    if (!blob) { const url = await picture({ file }); blob = await (await fetch(url)).blob(); }
+    if (desktop?.clipboard) { await desktop.clipboard.writeImage("data:image/png;base64," + await blobToBase64(blob)); toast("Copied"); return; }
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+    toast("Copied"); return;
+  } catch (first) {
+    if (!fs || !desktop?.childProcess?.exec) { toast("This window cannot copy pictures"); return; }
+    try {
+      let path = file;
+      if (!path) { path = root + sep + "clipboard.png"; await fs.writeFile(path, await blobToBase64(blob), "base64"); }
+      const ps = `powershell -NoProfile -STA -Command "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $i=[System.Drawing.Image]::FromFile('${path.replace(/'/g, "''")}'); [System.Windows.Forms.Clipboard]::SetImage($i); $i.Dispose()"`;
+      const out = await desktop.childProcess.exec(ps, { timeout: 20000 });
+      if (out.code !== 0) throw new Error(out.stderr || "Windows refused the copy");
+      toast("Copied");
+    } catch (err) { toast("Could not copy: " + err.message); }
+  }
+}
+$("copy").onclick = async () => {
+  if (boardIsEmpty()) { toast("The paper is empty"); return; }
+  copyImage(null, await boardBlob());
+};
+
+/* ---------- send to Codex or Gemini ---------- */
+for (const id of ["engine", "detail", "preset"]) {
+  try { const v = localStorage.getItem(id); if (v && [...$(id).options].some((o) => o.value === v)) $(id).value = v; } catch {}
+  $(id).onchange = () => { try { localStorage.setItem(id, $(id).value); } catch {} };
+}
+const NAMES = { codex: "Codex", gemini: "Gemini" };
+// Codex's own default model on this computer is refused for ChatGPT sign-ins, so the model is named here.
+const CODEX_MODEL = "gpt-6.2-sol";
+const DETAIL = {
+  rough: "The drawing is rough and not exact. Treat it as a loose idea: keep the subject and the overall arrangement, but correct proportions, fill in missing detail and make sensible creative choices of your own.",
+  exact: "The drawing is exact. Follow its shapes, proportions, positions and counts precisely. Do not add, remove, move or restyle anything that is not drawn or asked for.",
+};
+const PRESET = {
+  image: "Make one image to be used as a visual reference for building a 3D model.",
+  sheet: "Make a model reference sheet for building a 3D model: the same subject shown in front, side, back and three-quarter views, side by side at the same scale and aligned on one ground line, in orthographic style with no perspective distortion, on a plain neutral background with even flat lighting, and with no text or labels.",
+};
+// Turn a raw error log into one plain sentence. The log itself stays behind a Details button.
+function reasonFor(log, who) {
+  const t = String(log || "").toLowerCase();
+  if (/safety|content policy|usage polic|policy violation|violat|moderation|blocked|prohibited|not allowed to|can.?t help with|cannot help with|unable to (generate|create|assist)|can.?t (generate|create) (that|this)|refus|sensitive content|harmful/.test(t))
+    return who + " declined this one for safety reasons. Reword the message or change the drawing, then send again.";
+  if (/usage limit|rate limit|quota|too many requests|429|resource.?exhausted|out of credits|limit reached/.test(t))
+    return "You have reached your " + who + " usage limit for now. Wait a while, or switch to the other image maker.";
+  if (/not logged in|logged out|login required|sign in|sign-in|unauthori[sz]ed|401|403|authentication|credentials|not supported when using/.test(t))
+    return who + " is not signed in or does not allow this on your account. Open " + who + " once and sign in, then send again.";
+  if (/enotfound|econnre|network|offline|dns|timed out|timeout|connection|503|502|500|overloaded|unavailable/.test(t))
+    return who + " could not be reached or is busy. Check your internet connection and send again.";
+  if (/not recognized as an internal or external command|command not found|enoent/.test(t))
+    return who + " was not found on this computer, so it cannot be run.";
+  return who + " did not return an image. Send again, or switch to the other image maker.";
+}
+const LIMIT = 240000;            // stop a run that has not finished in 4 minutes
+const running = new Map();       // waiting item -> stop function
+function run(command, { cwd, input }) {
+  return new Promise((resolve) => {
+    let out = "", err = "", done = false, why = "";
+    const child = desktop.childProcess.spawn(command, [], { cwd, shell: true });
+    const finish = (code) => { if (done) return; done = true; clearTimeout(timer); resolve({ code, stdout: out, stderr: err, why }); };
+    const stop = (reason) => { why = reason; child.kill().catch(() => {}); setTimeout(() => finish(-1), 3000); };
+    const timer = setTimeout(() => stop("timeout"), LIMIT);
+    child.stdout.on("data", (c) => { out = (out + c).slice(-4000); });
+    child.stderr.on("data", (c) => { err = (err + c).slice(-4000); });
+    child.on("exit", (code) => finish(code));
+    child.on("error", (e) => { err += String(e.message || e); finish(-1); });
+    if (input != null) child.stdin.write(input).then(() => child.stdin.end()).catch(() => {});
+    run.last = stop;
+  });
+}
+function promptFor(text, kind, outName, engine, sketchName, detail, preset, marked) {
+  const src = engine === "gemini" ? `The image file "${sketchName}" in the current folder` : "The attached image";
+  const about0 = kind && !marked
+    ? "The attached image is the picture to work from. Nothing has been drawn on it. " + (preset === "sheet" ? "Show the same subject, in the same style, in the reference sheet." : "Follow the request below.")
+    : kind === "codex"
+    ? "The attached image is an earlier generated image with hand-drawn marks and notes on top. The marks show what to change. Apply those changes to the subject and leave the marks themselves out of the result."
+    : kind === "pasted"
+      ? "The attached image is a picture, possibly with hand-drawn marks on top. Use the picture and any marks together as the guide."
+      : "The attached image is a hand sketch to turn into a clean finished image.";
+  const about = about0.replace("The attached image", src);
+  return [
+    engine === "gemini" ? "Use your image generation tool to make the image described below." : "$imagegen",
+    PRESET[preset] || PRESET.image,
+    about,
+    kind && !marked ? "" : (DETAIL[detail] || DETAIL.rough),
+    text ? "What I want: " + text
+         : preset === "sheet" ? "No further instructions were given. Work out what the subject is from the drawing and make the reference sheet of it."
+         : "No further instructions were given. Make a clean, finished version of this drawing.",
+    "Generate the image once. Do not review, critique, compare or regenerate it.",
+    `Save the final image as "${outName}" in the current folder. Create no other files and change nothing else. Reply with only the file name.`,
+  ].filter(Boolean).join("\n");
+}
+async function send() {
+  const chat = current() || addChat();
+  if (!fs) { toast("Sending needs the installed app with access allowed"); return; }
+  if (boardIsEmpty()) { toast("Draw something first"); return; }
+  const text = $("message").value.trim();
+  const dir = chatDir(chat), n = ++chat.n, kind = board.base;
+  const sketch = dir + sep + `sketch-${n}.png`, outName = `image-${n}.png`, out = dir + sep + outName;
+  const engine = $("engine").value === "gemini" ? "gemini" : "codex";
+  const detail = $("detail").value, preset = $("preset").value, marked = board.strokes.length > 0;
+  const wait = { role: "codex", status: "wait", at: Date.now(), by: engine };
+  try {
+    await fs.mkdir(dir, { recursive: true });
+    const b64 = await blobToBase64(await boardBlob());
+    await fs.writeFile(sketch, b64, "base64"); pics.set(sketch, "data:image/png;base64," + b64);
+  } catch (err) { chat.n--; toast("Could not save the sketch: " + err.message); return; }
+  if (chat.title === "New chat") chat.title = (text || (preset === "sheet" ? "Reference sheet " : "Sketch ") + new Date().toLocaleDateString()).slice(0, 48);
+  chat.items.push({ role: "me", text, file: sketch, how: (detail === "exact" ? "Exact" : "Rough") + (preset === "sheet" ? ", reference sheet" : "") }, wait);
+  $("message").value = ""; render(); save();
+  const revAtSend = board.rev;
+  setTimeout(render, 500);        // show the Stop button once the run has started
+
+  const before = new Set((await fs.readdir(dir).catch(() => [])).map((d) => d.name));
+  let result;
+  try {
+    if (engine === "gemini") {
+      // Antigravity runs sandboxed; commands are allowed for this run only so it can save the image file.
+      const allow = root + sep + "agy-allow.json", note = `prompt-${n}.txt`;
+      await fs.writeFile(allow, '{"permissions":{"allow":["command(*)"]}}', "utf8");
+      await fs.writeFile(dir + sep + note, promptFor(text, kind, outName, engine, `sketch-${n}.png`, detail, preset, marked), "utf8");
+      const p = run(`agy --print "Read the file ${note} in the current folder and follow its instructions exactly." --mode accept-edits --sandbox --settings "${allow}" --print-timeout 230s`, { cwd: dir });
+      running.set(wait, run.last); result = await p;
+      await fs.rm(dir + sep + note, { force: true }).catch(() => {});
+    } else {
+      const p = run(`codex exec --skip-git-repo-check -m ${CODEX_MODEL} -c model_reasoning_effort=medium -s workspace-write -C "${dir}" --image "${sketch}"`,
+        { cwd: dir, input: promptFor(text, kind, outName, engine, null, detail, preset, marked) });
+      running.set(wait, run.last); result = await p;
+    }
+  } catch (err) { result = { code: -1, stdout: "", stderr: err.message }; }
+  running.delete(wait);
+
+  let found = await fs.exists(out).catch(() => false);
+  if (!found) {
+    const fresh = (await fs.readdir(dir).catch(() => [])).filter((d) => d.isFile && !before.has(d.name) && /\.(png|jpe?g|webp)$/i.test(d.name));
+    if (fresh.length) { try { await fs.rename(dir + sep + fresh[fresh.length - 1].name, out); found = true; } catch {} }
+  }
+  const took = elapsed(wait.at);
+  delete wait.at;
+  if (found) { wait.status = "done"; wait.file = out; wait.took = took; }
+  else {
+    const tail = ((result.stderr || "") + "\n" + (result.stdout || "")).trim().slice(-600);
+    wait.status = "fail";
+    wait.text = result.why === "stopped" ? "Stopped after " + took + ". Your sketch is still on the paper."
+      : result.why === "timeout" ? NAMES[engine] + " took longer than 4 minutes, so it was stopped. Your sketch is still on the paper. Try again, or switch to the other image maker."
+      : reasonFor(tail, NAMES[engine]);
+    if (!result.why && tail) wait.detail = tail;
+  }
+  render(); save();
+  // Put the new image on the paper, unless the paper was changed while waiting or another chat is open.
+  if (found) {
+    if (state.current === chat.id && board.rev === revAtSend) {
+      try { await loadOntoPaper(await picture(wait), "codex"); toast("New image is on the paper"); } catch {}
+    } else toast("New image is in the chat");
+  }
+}
+$("composer").addEventListener("submit", (e) => { e.preventDefault(); send(); });
+$("message").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+
+/* ---------- dictation ---------- */
+(async () => {
+  const d = await window.claude?.use?.("dictation").catch(() => null);
+  if (!d) return;                       // no speech here: the mic stays hidden and typing still works
+  const mic = $("mic"), box = $("message");
+  let listening = false, base = "", refused = false;
+  const join = (a, b) => (a && b ? a.replace(/\s+$/, "") + " " + b : a || b);
+  mic.hidden = false;
+  d.onPartial(({ text }) => { if (listening) box.value = join(base, text); });
+  d.onFinal(({ text }) => { base = join(base, text.trim()); box.value = base; });
+  d.onState(({ state }) => { listening = state === "listening"; mic.classList.toggle("live", listening); mic.title = listening ? "Stop dictating" : "Dictate"; });
+  mic.onclick = () => {
+    if (listening) { d.stop().catch(() => {}); return; }
+    if (refused) { toast("The microphone was not allowed, so type the message"); return; }
+    base = box.value;
+    d.start().catch((err) => {
+      if (err?.code === "not_granted" || /not_granted/.test(String(err?.message))) { refused = true; toast("The microphone was not allowed, so type the message"); }
+      else if (!/dismissed/.test(String(err?.code || err?.message))) toast("Dictation could not start");
+    });
+  };
+})();
+
+/* ---------- start-up ---------- */
+function notice(text, label, action) {
+  $("notice").hidden = !text; $("noticetext").textContent = text || "";
+  $("noticebtn").hidden = !label; $("noticebtn").textContent = label || ""; $("noticebtn").onclick = action || null;
+}
+function drawIcon() {
+  const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
+  x.fillStyle = "#171717"; x.beginPath(); x.roundRect(8, 8, 240, 240, 52); x.fill();
+  x.fillStyle = "#ffffff"; x.beginPath(); x.roundRect(52, 60, 152, 136, 10); x.fill();
+  x.strokeStyle = "#c2362b"; x.lineWidth = 12; x.lineCap = "round"; x.lineJoin = "round";
+  x.beginPath(); x.moveTo(80, 158); x.bezierCurveTo(104, 96, 124, 164, 146, 120); x.bezierCurveTo(156, 100, 168, 106, 178, 96); x.stroke();
+  return c.toDataURL("image/png");
+}
+async function openStore() {
+  sep = (await desktop.os.platform().catch(() => "win32")) === "win32" ? "\\" : "/";
+  home = await desktop.os.homedir();
+  root = home + sep + "Pictures" + sep + "Sketch Chats";
+  await desktop.fs.mkdir(root, { recursive: true });
+  fs = desktop.fs;
+  try {
+    const saved = JSON.parse(await fs.readFile(root + sep + "chats.json", "utf8"));
+    if (Array.isArray(saved)) {
+      for (const c of saved) for (const i of c.items) if (i.status === "wait") {
+        i.status = "fail"; delete i.at; i.text = "The app closed before Codex finished this one. Send the sketch again.";
+      }
+      const unsaved = state.chats.filter((c) => c.items.length);
+      state.chats = [...unsaved, ...saved];
+    }
+  } catch (err) { if (!String(err.message).startsWith("ENOENT")) toast("Could not read saved chats: " + err.message); }
+  if (!state.chats.length) addChat();
+  state.current = state.chats[0].id;
+  notice(""); render();
+}
+async function start() {
+  addChat();
+  if (!window.claude?.use) { notice("Preview only. Drawing works here, sending to Codex needs the installed app"); return; }
+  notice("Checking what this window can do");
+  desktop = await window.claude.use("desktop").catch(() => null);
+  if (desktop?.fs) {
+    desktop.app.dock.setIcon(drawIcon()).catch(() => {});
+    desktop.window.setOptions({ width: 1480, height: 920, minWidth: 900, minHeight: 600 }).catch(() => {});
+    const ask = async () => {
+      try {
+        const got = await desktop.permissions.request(["full-access"]);
+        if (got["full-access"] === "granted") await openStore();
+        else notice("Access was not allowed, so chats cannot be saved and Codex cannot be run", "Open permissions", () => desktop.permissions.manage().then(check, () => {}));
+      } catch (err) { notice("Could not ask for access: " + err.message, "Try again", ask); }
+    };
+    const check = async () => {
+      const s = await desktop.permissions.state("full-access").catch(() => "unavailable");
+      if (s === "granted") return openStore().catch((err) => notice("Could not open your chats folder: " + err.message, "Try again", check));
+      if (s === "denied") return notice("Access is turned off, so chats cannot be saved and Codex cannot be run", "Open permissions", () => desktop.permissions.manage().then(check, () => {}));
+      notice("Allow access so the app can save chats in Pictures and run Codex for you", "Allow access", ask);
+    };
+    await check();
+    return;
+  }
+  const offer = async (st) => {
+    if (st === "available") notice("Drawing works here. To send sketches to Codex and keep your chats, install this as an app", "Install as app", () => desktop.install.request().then(offer, () => {}));
+    else if (st === "installed" && desktop.install.open) notice("The app is installed on this computer. Sending to Codex works there", "Open app", () => desktop.install.open().catch(() => {}));
+    else notice("Drawing works here. Sending to Codex needs the app installed from the Claude desktop app");
+  };
+  offer(await desktop?.install?.state().catch(() => "unavailable"));
+}
+render();
+start();
+</script>
+</body>
+</html>
